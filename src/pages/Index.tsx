@@ -11,12 +11,22 @@ const Index = () => {
   const { vitals, historicalData, patientInfo } = useHealthData();
   const [activeTab, setActiveTab] = useState('dashboard');
 
+  const exportCsv = () => {
+    const rows = ['vital,timestamp,value', ...Object.entries(historicalData).flatMap(([vital, points]) =>
+      points.map((pt: { value: number; timestamp: Date }) => `${vital},${pt.timestamp.toISOString()},${pt.value}`))];
+    const url = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: 'vitals.csv' });
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="min-h-screen bg-health-light">
       <div className="container py-8 max-w-6xl">
         <header className="mb-8 text-center sm:text-left">
           <h1 className="text-4xl font-bold text-gray-800 mb-2">IoT Virtual Health Monitor</h1>
-          <p className="text-muted-foreground">Real-time patient vital signs monitoring system</p>
+          <p className="text-muted-foreground">Real-time vital signs dashboard using simulated data. Not a medical device.</p>
+          <button onClick={exportCsv} className="mt-3 rounded-md border bg-white px-4 py-2 text-sm font-medium">Export CSV</button>
         </header>
         
         <Tabs defaultValue="dashboard" className="mb-8" onValueChange={setActiveTab}>
