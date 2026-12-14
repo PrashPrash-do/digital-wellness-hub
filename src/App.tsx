@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { vitals, keys, next, isOut, type Sample } from './sim';
 import Trace, { ecg, pleth, breath } from './Trace';
 
@@ -16,10 +17,21 @@ export default function App() {
   const [episode, setEpisode] = useState(false);
   const [sound, setSound] = useState(false);
   const [log, setLog] = useState<{ t: number; text: string }[]>([]);
+  const [order, setOrder] = useState(keys);
+  const [boot, setBoot] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  useEffect(() => { const id = setTimeout(() => setBoot(false), 1700); return () => clearTimeout(id); }, []);
   const now = data[data.length - 1];
   const out = keys.filter((k) => isOut(k, now[k]));
   const was = useRef(new Set<string>());
   const audio = useRef<AudioContext>();
+
+  const wanted = [...keys].sort((a, b) => +isOut(b, now[b]) - +isOut(a, now[a]));
+  useEffect(() => {
+    if (wanted.join() === order.join()) return;
+    const d = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    const move = () => flushSync(() => setOrder(wanted));
+    if (d.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) d.startViewTransition(move); else move();
+  }, [wanted.join()]);
 
   useEffect(() => {
     if (!running) return;
@@ -50,6 +62,7 @@ export default function App() {
 
   return (
     <main>
+      {boot && <div className="boot" aria-hidden="true"><svg viewBox="0 0 300 80"><path d="M0 45h80l12-9 12 9h22l10 22 14-58 14 48 8-12h24c10 0 16-18 26-18s14 18 26 18h52" /></svg><p>Running self-test</p></div>}
       <header>
         <div><h1>Vitals monitor</h1><p>Simulated readings for a sample patient. Not a medical device.</p></div>
         <div className="controls">
@@ -71,8 +84,8 @@ export default function App() {
       </section>
 
       <section className="cards">
-        {keys.map((k) => (
-          <article key={k} className={isOut(k, now[k]) ? 'bad' : ''}>
+        {order.map((k) => (
+          <article key={k} style={{ viewTransitionName: `v-${k}` }} className={isOut(k, now[k]) ? 'bad' : ''}>
             <h2>{vitals[k].label}</h2>
             <p><strong>{now[k].toFixed(vitals[k].dp)}</strong> {vitals[k].unit}</p>
             <Spark values={data.slice(-60).map((s) => s[k])} color="#4a6472" />
